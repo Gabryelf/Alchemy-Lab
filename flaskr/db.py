@@ -28,7 +28,7 @@ def init_db():
 
 
 def is_initialized():
-    """Проверяет, есть ли таблица user (значит, база инициализирована)."""
+    """Проверяет, есть ли таблица user — значит, база инициализирована."""
     conn = sqlite3.connect(current_app.config['DATABASE'])
     row = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='user'"
@@ -39,7 +39,6 @@ def is_initialized():
 
 @click.command('init-db')
 def init_db_command():
-    """Очистить данные и создать таблицы заново."""
     init_db()
     click.echo('Initialized the database.')
 
