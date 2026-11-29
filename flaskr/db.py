@@ -27,6 +27,16 @@ def init_db():
         db.executescript(f.read().decode('utf8'))
 
 
+def is_initialized():
+    """Проверяет, есть ли таблица user (значит, база инициализирована)."""
+    conn = sqlite3.connect(current_app.config['DATABASE'])
+    row = conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='user'"
+    ).fetchone()
+    conn.close()
+    return row is not None
+
+
 @click.command('init-db')
 def init_db_command():
     """Очистить данные и создать таблицы заново."""
