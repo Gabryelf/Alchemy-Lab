@@ -1,0 +1,31 @@
+{
+  "name": "alchemy-lab",
+  "version": "1.0.0",
+  "description": "Игра на Python (pygame) для освоения основ ООП и создания игр с пошаговым руководством по модулям",
+  "main": "index.js",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Gabryelf/Alchemy-Lab.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Gabryelf/Alchemy-Lab/issues"
+  },
+  "homepage": "https://github.com/Gabryelf/Alchemy-Lab#readme",
+  "devDependencies": {
+    "typescript": "^5.4.0",
+    "tsx": "^4.7.0",
+    "vitest": "^1.4.0",
+    "@types/node": "^20.11.0"
+  }
+}

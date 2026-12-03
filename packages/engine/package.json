@@ -1,0 +1,13 @@
+{
+    "name": "@antiyoy/engine",
+    "version": "0.1.0",
+    "type": "module",
+    "main": "./src/index.ts",
+    "scripts": {
+      "test": "vitest run",
+      "test:watch": "vitest"
+    },
+    "devDependencies": {
+      "vitest": "^1.4.0"
+    }
+  }
