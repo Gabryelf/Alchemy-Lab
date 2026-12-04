@@ -1,0 +1,1 @@
+## RUN TESTS ----> npm test
