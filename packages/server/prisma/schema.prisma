@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  rating       Int      @default(1)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  matchesAsP1  Match[]  @relation("Player1")
+  matchesAsP2  Match[]  @relation("Player2")
+}
+
+model Match {
+  id         String   @id @default(uuid())
+  player1Id  String
+  player2Id  String?
+  winnerId   String?
+  mode       String   @default("duel")
+  createdAt  DateTime @default(now())
+  finishedAt DateTime?
+
+  player1    User     @relation("Player1", fields: [player1Id], references: [id])
+  player2    User?    @relation("Player2", fields: [player2Id], references: [id])
+}
