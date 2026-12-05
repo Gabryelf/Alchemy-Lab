@@ -1,6 +1,6 @@
 FROM node:20-alpine AS builder
 
-# Prisma требует openssl для определения версии и работы движка
+# openssl нужен Prisma для определения версии и загрузки движка
 RUN apk add --no-cache openssl
 
 WORKDIR /app
@@ -14,14 +14,13 @@ COPY packages/server ./packages/server
 
 RUN npm ci
 
-# Генерируем Prisma Client с явной целью под Alpine + OpenSSL 3.0
-RUN cd packages/server && npx --no-install prisma generate --binary-targets "linux-musl-openssl-3.0.x"
+# Цель сборки движка задана в schema.prisma (binaryTargets)
+RUN cd packages/server && npx --no-install prisma generate
 
 RUN cd packages/server && npx --no-install tsc
 
 FROM node:20-alpine AS runtime
 
-# openssl нужен и в runtime для migrate deploy и работы приложения
 RUN apk add --no-cache openssl
 
 WORKDIR /app
