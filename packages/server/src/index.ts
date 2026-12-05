@@ -1,4 +1,3 @@
-// packages/server/src/index.ts
 import Fastify from 'fastify';
 import { Server as SocketServer } from 'socket.io';
 import type { Player } from '@antiyoy/engine';
@@ -13,7 +12,6 @@ const fastify = Fastify({ logger: true });
 
 fastify.get('/health', async () => ({ ok: true, ts: Date.now() }));
 
-// HTTP-эндпоинты аутентификации (раздел 4.5)
 fastify.post<{ Body: { email: string; password: string; name: string } }>(
   '/auth/register',
   async (req, reply) => {
@@ -49,7 +47,6 @@ const io = new SocketServer<
   },
 });
 
-// JWT-middleware (раздел 4.6) — до io.on('connection')
 io.use((socket, next) => {
   const token = socket.handshake.auth?.token as string | undefined;
   if (!token) return next(new Error('unauthorized: no token'));

@@ -4,10 +4,16 @@ import jwt from 'jsonwebtoken';
 import { prisma } from './db.js';
 import type { AuthUser } from '@antiyoy/shared';
 
-const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) {
+// 1. Сначала читаем из env
+const rawSecret = process.env.JWT_SECRET;
+
+// 2. Проверяем и сразу выбрасываем ошибку, если нет
+if (!rawSecret) {
   throw new Error('JWT_SECRET is required. Set it in docker-compose.yml or .env');
 }
+
+// 3. Теперь явно приводим к string — TypeScript поймёт, что undefined больше нет
+const JWT_SECRET: string = rawSecret;
 
 const JWT_EXPIRES_IN = '7d';
 
@@ -74,14 +80,12 @@ function signToken(user: { id: string; email: string; name: string; rating: numb
     name: user.name,
     rating: user.rating,
   };
-  // Теперь JWT_SECRET гарантированно string, поэтому ошибка перегрузки исчезнет
+  // Теперь TypeScript точно знает, что JWT_SECRET — это string
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 }
 
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    // Убираем прямое приведение к TokenPayload: jwt.verify возвращает JwtPayload,
-    // а мы явно проверяем наличие нужных полей и формируем свой тип.
     const payload = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload;
     if (!payload.sub || !payload.email || !payload.name || typeof payload.rating !== 'number') {
       return null;

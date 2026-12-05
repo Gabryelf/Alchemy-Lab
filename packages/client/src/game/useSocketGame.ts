@@ -1,4 +1,3 @@
-// packages/client/src/game/useSocketGame.ts
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameAction, GameState } from '@antiyoy/engine';
@@ -35,11 +34,19 @@ export function useSocketGame(): UseSocketGameApi {
     const socket: GameSocket = io({
       transports: ['websocket'],
       autoConnect: true,
+      auth: (cb) => {
+        const token = localStorage.getItem('antiyoy_token');
+        cb({ token });
+      },
     });
     socketRef.current = socket;
 
     socket.on('connect', () => setConnected(true));
     socket.on('disconnect', () => setConnected(false));
+    socket.on('connect_error', (err) => {
+      setLastError(err.message);
+      setConnected(false);
+    });
     socket.on('game:state', (s) => setState(s));
     socket.on('game:error', ({ message }) => setLastError(message));
     socket.on('room:closed', ({ reason }) => {
@@ -98,7 +105,6 @@ export function useSocketGame(): UseSocketGameApi {
     setLobby({ kind: 'idle' });
   }, [lobby]);
 
-  // Мемоизация, чтобы Board не пересоздавался без нужды
   return useMemo(
     () => ({ state, lobby, connected, createRoom, joinRoom, dispatch, lastError, leaveRoom }),
     [state, lobby, connected, createRoom, joinRoom, dispatch, lastError, leaveRoom],

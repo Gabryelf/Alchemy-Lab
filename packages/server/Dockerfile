@@ -14,8 +14,8 @@ COPY packages/server ./packages/server
 # Устанавливаем зависимости (все workspace)
 RUN npm ci
 
-# Генерируем Prisma Client
-RUN cd packages/server && npm exec -- prisma generate
+# Генерируем Prisma Client (используем локальный бинарник, не npx)
+RUN cd packages/server && ./node_modules/.bin/prisma generate
 
 # Собираем TypeScript
 RUN cd packages/server && npx tsc
