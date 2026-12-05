@@ -10,9 +10,13 @@
     "dependencies": {
       "@antiyoy/engine": "*",
       "@antiyoy/shared": "*",
+      "@prisma/client": "5.22.0",
       "fastify": "^4.28.0",
       "socket.io": "^4.7.0",
-      "ioredis": "^5.4.1"
+      "ioredis": "^5.4.1",
+      "jsonwebtoken": "^9.0.2",
+      "prisma": "5.22.0",
+      "argon2": "^0.41.1"
     },
     "devDependencies": {
       "tsx": "^4.7.0",
