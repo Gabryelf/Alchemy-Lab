@@ -5,7 +5,10 @@ import { prisma } from './db.js';
 import type { AuthUser } from '@antiyoy/shared';
 
 const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET) throw new Error('JWT_SECRET is required');
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET is required. Set it in docker-compose.yml or .env');
+}
+
 const JWT_EXPIRES_IN = '7d';
 
 export interface TokenPayload {
@@ -71,12 +74,24 @@ function signToken(user: { id: string; email: string; name: string; rating: numb
     name: user.name,
     rating: user.rating,
   };
+  // Теперь JWT_SECRET гарантированно string, поэтому ошибка перегрузки исчезнет
   return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
 }
 
 export function verifyToken(token: string): TokenPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as TokenPayload;
+    // Убираем прямое приведение к TokenPayload: jwt.verify возвращает JwtPayload,
+    // а мы явно проверяем наличие нужных полей и формируем свой тип.
+    const payload = jwt.verify(token, JWT_SECRET) as jwt.JwtPayload;
+    if (!payload.sub || !payload.email || !payload.name || typeof payload.rating !== 'number') {
+      return null;
+    }
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      name: payload.name,
+      rating: payload.rating,
+    };
   } catch {
     return null;
   }
