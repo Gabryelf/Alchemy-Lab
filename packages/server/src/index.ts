@@ -4,11 +4,7 @@ import { Server as SocketServer } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import type { Player } from '@antiyoy/engine';
 import { RoomRegistry } from './rooms.js';
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
-  SocketData,
-} from './protocol.js';
+import type { ClientToServerEvents, ServerToClientEvents, SocketData } from '@antiyoy/shared';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';

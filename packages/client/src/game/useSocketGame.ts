@@ -2,10 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import type { GameAction, GameState } from '@antiyoy/engine';
-import type {
-  ClientToServerEvents,
-  ServerToClientEvents,
-} from '@antiyoy/server/src/protocol.js';
+import type { ClientToServerEvents, ServerToClientEvents } from '@antiyoy/shared';
 
 type GameSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
