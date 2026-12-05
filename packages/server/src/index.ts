@@ -1,9 +1,9 @@
 // packages/server/src/index.ts
 import Fastify from 'fastify';
 import { Server as SocketServer } from 'socket.io';
-import { randomUUID } from 'node:crypto';
 import type { Player } from '@antiyoy/engine';
 import { RoomRegistry } from './rooms.js';
+import { verifyToken, registerUser, loginUser } from './auth.js';
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from '@antiyoy/shared';
 
 const PORT = Number(process.env.PORT ?? 3001);
@@ -11,8 +11,28 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
 
 const fastify = Fastify({ logger: true });
 
-// Healthcheck — пригодится на Netrun, чтобы хостинг видел живой процесс.
 fastify.get('/health', async () => ({ ok: true, ts: Date.now() }));
+
+// HTTP-эндпоинты аутентификации (раздел 4.5)
+fastify.post<{ Body: { email: string; password: string; name: string } }>(
+  '/auth/register',
+  async (req, reply) => {
+    const { email, password, name } = req.body ?? {};
+    const result = await registerUser(email, password, name);
+    if ('error' in result) return reply.code(400).send({ error: result.error });
+    return result;
+  },
+);
+
+fastify.post<{ Body: { email: string; password: string } }>(
+  '/auth/login',
+  async (req, reply) => {
+    const { email, password } = req.body ?? {};
+    const result = await loginUser(email, password);
+    if ('error' in result) return reply.code(401).send({ error: result.error });
+    return result;
+  },
+);
 
 await fastify.listen({ port: PORT, host: '0.0.0.0' });
 
@@ -23,26 +43,42 @@ const io = new SocketServer<
   SocketData
 >(fastify.server, {
   cors: { origin: CLIENT_ORIGIN, credentials: true },
+  connectionStateRecovery: {
+    maxDisconnectionDuration: 2 * 60 * 1000,
+    skipMiddlewares: false,
+  },
+});
+
+// JWT-middleware (раздел 4.6) — до io.on('connection')
+io.use((socket, next) => {
+  const token = socket.handshake.auth?.token as string | undefined;
+  if (!token) return next(new Error('unauthorized: no token'));
+
+  const payload = verifyToken(token);
+  if (!payload) return next(new Error('unauthorized: invalid token'));
+
+  socket.data = {
+    userId: payload.sub,
+    userName: payload.name,
+    rating: payload.rating,
+  };
+  next();
 });
 
 const rooms = new RoomRegistry();
 
 io.on('connection', (socket) => {
-  fastify.log.info({ id: socket.id }, 'socket connected');
-
-  // Инициализируем данные сокета (пока без авторизации)
-  socket.data.playerId = randomUUID();
-  socket.data.playerName = 'Игрок';
+  fastify.log.info({ id: socket.id, userId: socket.data.userId }, 'socket connected');
 
   socket.on('room:create', ({ playerName }, ack) => {
     try {
       const player: Player = {
-        id: socket.data.playerId,
-        name: playerName?.trim() || 'Хост',
+        id: socket.data.userId,
+        name: playerName?.trim() || socket.data.userName || 'Хост',
         colorIndex: 0,
         isBot: false,
       };
-      socket.data.playerName = player.name;
+      socket.data.userName = player.name;
 
       const session = rooms.create(player);
       socket.data.roomId = session.id;
@@ -62,12 +98,12 @@ io.on('connection', (socket) => {
     if (session.isFull) return ack({ error: 'room is full' });
 
     const player: Player = {
-      id: socket.data.playerId,
-      name: playerName?.trim() || 'Гость',
+      id: socket.data.userId,
+      name: playerName?.trim() || socket.data.userName || 'Гость',
       colorIndex: 1,
       isBot: false,
     };
-    socket.data.playerName = player.name;
+    socket.data.userName = player.name;
 
     const res = session.addPlayer(player);
     if (!res.ok) return ack({ error: res.error });
@@ -80,7 +116,6 @@ io.on('connection', (socket) => {
       playerId: player.id,
       name: player.name,
     });
-    // Всем участникам — актуальное состояние
     io.to(session.id).emit('game:state', session.state);
   });
 
@@ -90,7 +125,7 @@ io.on('connection', (socket) => {
       socket.emit('game:error', { message: 'room not found' });
       return;
     }
-    const res = session.applyAction(socket.data.playerId, action);
+    const res = session.applyAction(socket.data.userId, action);
     if (!res.ok) {
       socket.emit('game:error', { message: res.error });
       return;
@@ -111,7 +146,7 @@ io.on('connection', (socket) => {
     const session = rooms.get(roomId);
     if (!session) return;
 
-    session.removePlayer(socket.data.playerId);
+    session.removePlayer(socket.data.userId);
     socket.leave(roomId);
     socket.data.roomId = undefined;
 
@@ -119,8 +154,7 @@ io.on('connection', (socket) => {
       rooms.remove(roomId);
       return;
     }
-    // Если кто-то остался — уведомляем его, что комната распалась
-    io.to(roomId).emit('room:playerLeft', { playerId: socket.data.playerId });
+    io.to(roomId).emit('room:playerLeft', { playerId: socket.data.userId });
     io.to(roomId).emit('room:closed', {
       reason: 'Соперник покинул комнату',
     });
