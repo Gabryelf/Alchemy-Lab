@@ -9,9 +9,7 @@ COPY tsconfig.base.json ./
 # Копируем все пакеты
 COPY packages/engine ./packages/engine
 COPY packages/shared ./packages/shared
-COPY packages/server/entrypoint.sh ./entrypoint.sh
-RUN chmod +x ./entrypoint.sh
-CMD ["./entrypoint.sh"]
+COPY packages/server ./packages/server
 
 # Устанавливаем зависимости (все workspace)
 RUN npm ci
@@ -19,7 +17,7 @@ RUN npm ci
 # Генерируем Prisma Client
 RUN cd packages/server && npx prisma generate
 
-# Собираем TypeScript (если используешь tsc; на этапе разработки можно tsx)
+# Собираем TypeScript
 RUN cd packages/server && npx tsc
 
 FROM node:20-alpine AS runtime
@@ -32,5 +30,9 @@ COPY --from=builder /app/package.json ./
 
 WORKDIR /app/packages/server
 
+# Копируем entrypoint в runtime-стадию
+COPY --from=builder /app/packages/server/entrypoint.sh ./entrypoint.sh
+RUN chmod +x ./entrypoint.sh
+
 EXPOSE 3001
-CMD ["node", "dist/index.js"]
+CMD ["./entrypoint.sh"]
