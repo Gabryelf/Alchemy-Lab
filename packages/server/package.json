@@ -10,7 +10,7 @@
     "dependencies": {
       "@antiyoy/engine": "*",
       "@antiyoy/shared": "*",
-      "@prisma/client": "^.22.0",
+      "@prisma/client": "5.22.0",
       "fastify": "^4.28.0",
       "socket.io": "^4.7.0",
       "ioredis": "^5.4.1",
