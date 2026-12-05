@@ -2,7 +2,7 @@
 set -e
 
 echo "Running Prisma migrations..."
-./node_modules/.bin/prisma migrate deploy
+npx --no-install prisma migrate deploy
 
 echo "Starting server..."
 exec node dist/index.js
