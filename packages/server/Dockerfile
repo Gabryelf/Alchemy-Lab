@@ -1,6 +1,5 @@
 FROM node:20-alpine AS builder
 
-# openssl нужен Prisma для определения версии и загрузки движка
 RUN apk add --no-cache openssl
 
 WORKDIR /app
@@ -14,9 +13,16 @@ COPY packages/server ./packages/server
 
 RUN npm ci
 
-# Цель сборки движка задана в schema.prisma (binaryTargets)
+# 1. Собираем engine (сначала, т.к. от него зависит shared)
+RUN cd packages/engine && npx --no-install tsc
+
+# 2. Собираем shared (зависит от engine)
+RUN cd packages/shared && npx --no-install tsc
+
+# 3. Генерируем Prisma Client (для server)
 RUN cd packages/server && npx --no-install prisma generate
 
+# 4. Собираем server (зависит от engine и shared)
 RUN cd packages/server && npx --no-install tsc
 
 FROM node:20-alpine AS runtime
