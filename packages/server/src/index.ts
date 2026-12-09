@@ -38,14 +38,15 @@ fastify.post<{ Body: { email: string; password: string } }>(
 );
 
 // --- Статика клиента ---
-// Пробуем несколько путей, потому что на Render структура может отличаться
 const candidatePaths = [
-  path.resolve(__dirname, '../../client/dist'),      // packages/server/dist -> packages/client/dist
-  path.resolve(__dirname, '../../../client/dist'),   // на случай другой вложенности
-  path.resolve(process.cwd(), 'packages/client/dist'), // от корня проекта
+  path.resolve(__dirname, '../../client/dist'),
+  path.resolve(__dirname, '../../../client/dist'),
+  path.resolve(process.cwd(), 'packages/client/dist'),
   path.resolve(process.cwd(), 'client/dist'),
 ];
-const clientDist = candidatePaths.find((p) => existsSync(p));
+const clientDist = candidatePaths.find((p) =>
+  existsSync(path.join(p, 'index.html')),
+);
 
 fastify.log.info({ clientDist, candidatePaths }, 'Static client path resolution');
 
@@ -53,20 +54,38 @@ if (clientDist) {
   await fastify.register(fastifyStatic, {
     root: clientDist,
     prefix: '/',
-    wildcard: false, // КРИТИЧЕСКИ ВАЖНО: иначе 404 handler не сработает
   });
 }
 
-// SPA fallback: всё, что не /auth, /health, /socket.io — отдаём index.html
+// SPA fallback + 404 для API
 fastify.setNotFoundHandler((req, reply) => {
   const url = req.url;
-  if (url.startsWith('/auth') || url.startsWith('/health') || url.startsWith('/socket.io')) {
+  if (
+    url.startsWith('/auth') ||
+    url.startsWith('/health') ||
+    url.startsWith('/socket.io')
+  ) {
     return reply.code(404).send({ error: 'Not found' });
   }
   if (clientDist) {
     return reply.sendFile('index.html');
   }
-  return reply.code(404).send({ error: 'Client build not found' });
+  return reply.code(404).send({
+    error: 'Client build not found',
+    hint: 'Run npm run build --workspace=@antiyoy/client',
+    candidates: candidatePaths,
+  });
+});
+
+// Явный корневой маршрут — чтобы даже без статики не было «голого» 404
+fastify.get('/', async (req, reply) => {
+  if (clientDist) return reply.sendFile('index.html');
+  return {
+    name: 'Antiyoy server',
+    status: 'ok',
+    clientDist: null,
+    hint: 'Client build not found. Check build logs.',
+  };
 });
 
 await fastify.listen({ port: PORT, host: '0.0.0.0' });

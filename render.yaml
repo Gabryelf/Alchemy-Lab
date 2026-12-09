@@ -19,6 +19,7 @@ services:
     region: frankfurt
     rootDir: .
     buildCommand: |
+      set -e
       npm install --include=dev
       npm run build --workspace=@antiyoy/engine
       npm run build --workspace=@antiyoy/shared
