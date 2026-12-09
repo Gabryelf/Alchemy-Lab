@@ -31,14 +31,15 @@ export function useSocketGame(): UseSocketGameApi {
   const [lastError, setLastError] = useState<string | null>(null);
 
   useEffect(() => {
-    const socket: GameSocket = io({
+    const socket: GameSocket = io('https://antiyoy-server.onrender.com', {
       transports: ['websocket', 'polling'],
       autoConnect: true,
+      withCredentials: true,
       auth: (cb) => {
-        const token = localStorage.getItem('antiyoy_token');
-        cb({ token });
-      },
-    });
+      const token = localStorage.getItem('antiyoy_token');
+      cb({ token });
+    },
+  });
     socketRef.current = socket;
 
     socket.on('connect', () => setConnected(true));
