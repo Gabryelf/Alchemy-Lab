@@ -32,7 +32,7 @@ export function useSocketGame(): UseSocketGameApi {
 
   useEffect(() => {
     const socket: GameSocket = io({
-      transports: ['websocket'],
+      transports: ['websocket', 'polling'],
       autoConnect: true,
       auth: (cb) => {
         const token = localStorage.getItem('antiyoy_token');
