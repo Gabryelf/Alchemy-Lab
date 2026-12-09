@@ -1,36 +1,21 @@
 import Fastify from 'fastify';
 import { Server as SocketServer } from 'socket.io';
+import fastifyStatic from '@fastify/static';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { existsSync } from 'node:fs';
 import type { Player } from '@antiyoy/engine';
 import { RoomRegistry } from './rooms.js';
 import { verifyToken, registerUser, loginUser } from './auth.js';
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from '@antiyoy/shared';
-import fastifyStatic from '@fastify/static';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-// dist/index.js → packages/server/dist → packages/client/dist
-const clientDist = path.resolve(__dirname, '../../client/dist');
-
 const PORT = Number(process.env.PORT ?? 3001);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
 
 const fastify = Fastify({ logger: true });
 
 fastify.get('/health', async () => ({ ok: true, ts: Date.now() }));
-
-await fastify.register(fastifyStatic, {
-  root: clientDist,
-  prefix: '/',
-});
-
-// SPA fallback: любой не-API маршрут отдаёт index.html
-fastify.setNotFoundHandler((req, reply) => {
-  if (req.url.startsWith('/auth') || req.url.startsWith('/socket.io') || req.url.startsWith('/health')) {
-    return reply.code(404).send({ error: 'Not found' });
-  }
-  return reply.sendFile('index.html');
-});
 
 fastify.post<{ Body: { email: string; password: string; name: string } }>(
   '/auth/register',
@@ -51,6 +36,38 @@ fastify.post<{ Body: { email: string; password: string } }>(
     return result;
   },
 );
+
+// --- Статика клиента ---
+// Пробуем несколько путей, потому что на Render структура может отличаться
+const candidatePaths = [
+  path.resolve(__dirname, '../../client/dist'),      // packages/server/dist -> packages/client/dist
+  path.resolve(__dirname, '../../../client/dist'),   // на случай другой вложенности
+  path.resolve(process.cwd(), 'packages/client/dist'), // от корня проекта
+  path.resolve(process.cwd(), 'client/dist'),
+];
+const clientDist = candidatePaths.find((p) => existsSync(p));
+
+fastify.log.info({ clientDist, candidatePaths }, 'Static client path resolution');
+
+if (clientDist) {
+  await fastify.register(fastifyStatic, {
+    root: clientDist,
+    prefix: '/',
+    wildcard: false, // КРИТИЧЕСКИ ВАЖНО: иначе 404 handler не сработает
+  });
+}
+
+// SPA fallback: всё, что не /auth, /health, /socket.io — отдаём index.html
+fastify.setNotFoundHandler((req, reply) => {
+  const url = req.url;
+  if (url.startsWith('/auth') || url.startsWith('/health') || url.startsWith('/socket.io')) {
+    return reply.code(404).send({ error: 'Not found' });
+  }
+  if (clientDist) {
+    return reply.sendFile('index.html');
+  }
+  return reply.code(404).send({ error: 'Client build not found' });
+});
 
 await fastify.listen({ port: PORT, host: '0.0.0.0' });
 
