@@ -23,6 +23,16 @@ export interface UseSocketGameApi {
   leaveRoom: () => void;
 }
 
+/**
+ * URL сервера.
+ * В production (Render) клиент и сервер на одном домене, но Socket.IO
+ * должен явно знать про https и путь. В dev — localhost:3001.
+ */
+const SERVER_URL =
+  typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? window.location.origin
+    : 'http://localhost:3001';
+
 export function useSocketGame(): UseSocketGameApi {
   const socketRef = useRef<GameSocket | null>(null);
   const [connected, setConnected] = useState(false);
@@ -31,25 +41,39 @@ export function useSocketGame(): UseSocketGameApi {
   const [lastError, setLastError] = useState<string | null>(null);
 
   useEffect(() => {
-    const socket: GameSocket = io('https://antiyoy-server.onrender.com', {
+    const socket: GameSocket = io(SERVER_URL, {
       transports: ['websocket', 'polling'],
       autoConnect: true,
       withCredentials: true,
       auth: (cb) => {
-      const token = localStorage.getItem('antiyoy_token');
-      cb({ token });
-    },
-  });
+        const token = localStorage.getItem('antiyoy_token');
+        cb({ token });
+      },
+    });
     socketRef.current = socket;
 
-    socket.on('connect', () => setConnected(true));
-    socket.on('disconnect', () => setConnected(false));
+    socket.on('connect', () => {
+      console.log('[socket] connected', socket.id);
+      setConnected(true);
+      setLastError(null);
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('[socket] disconnected', reason);
+      setConnected(false);
+    });
+
     socket.on('connect_error', (err) => {
+      console.error('[socket] connect_error', err.message);
       setLastError(err.message);
       setConnected(false);
     });
+
     socket.on('game:state', (s) => setState(s));
-    socket.on('game:error', ({ message }) => setLastError(message));
+    socket.on('game:error', ({ message }) => {
+      console.warn('[socket] game:error', message);
+      setLastError(message);
+    });
     socket.on('room:closed', ({ reason }) => {
       setLastError(reason);
       setState(null);
@@ -65,7 +89,14 @@ export function useSocketGame(): UseSocketGameApi {
 
   const createRoom = useCallback((playerName: string) => {
     const socket = socketRef.current;
-    if (!socket) return;
+    if (!socket) {
+      setLastError('socket not initialized');
+      return;
+    }
+    if (!socket.connected) {
+      setLastError('not connected to server');
+      return;
+    }
     setLobby({ kind: 'creating' });
     socket.emit('room:create', { playerName }, (res) => {
       if ('error' in res) {
@@ -78,7 +109,10 @@ export function useSocketGame(): UseSocketGameApi {
 
   const joinRoom = useCallback((roomId: string, playerName: string) => {
     const socket = socketRef.current;
-    if (!socket) return;
+    if (!socket || !socket.connected) {
+      setLastError('not connected to server');
+      return;
+    }
     socket.emit('room:join', { roomId, playerName }, (res) => {
       if ('error' in res) {
         setLobby({ kind: 'error', message: res.error });
@@ -91,7 +125,7 @@ export function useSocketGame(): UseSocketGameApi {
 
   const dispatch = useCallback((action: GameAction) => {
     const socket = socketRef.current;
-    if (!socket) return;
+    if (!socket || !socket.connected) return;
     if (lobby.kind !== 'created' && lobby.kind !== 'joined') return;
     socket.emit('game:action', { roomId: lobby.roomId, action });
   }, [lobby]);
