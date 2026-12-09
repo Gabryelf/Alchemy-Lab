@@ -18,12 +18,13 @@ services:
     plan: free
     region: frankfurt
     rootDir: .
-    buildCommand: |
-      npm install --include=dev
-      npm run build --workspace=@antiyoy/engine
-      npm run build --workspace=@antiyoy/shared
-      npx prisma generate --schema=packages/server/prisma/schema.prisma
-      npm run build --workspace=@antiyoy/server
+   buildCommand: |
+  npm install --include=dev
+  npm run build --workspace=@antiyoy/engine
+  npm run build --workspace=@antiyoy/shared
+  npm run build --workspace=@antiyoy/client
+  npx prisma generate --schema=packages/server/prisma/schema.prisma
+  npm run build --workspace=@antiyoy/server
     startCommand: node packages/server/dist/index.js
     healthCheckPath: /health
     envVars:
