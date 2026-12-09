@@ -4,6 +4,13 @@ import type { Player } from '@antiyoy/engine';
 import { RoomRegistry } from './rooms.js';
 import { verifyToken, registerUser, loginUser } from './auth.js';
 import type { ClientToServerEvents, ServerToClientEvents, SocketData } from '@antiyoy/shared';
+import fastifyStatic from '@fastify/static';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// dist/index.js → packages/server/dist → packages/client/dist
+const clientDist = path.resolve(__dirname, '../../client/dist');
 
 const PORT = Number(process.env.PORT ?? 3001);
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
@@ -11,6 +18,19 @@ const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN ?? 'http://localhost:5173';
 const fastify = Fastify({ logger: true });
 
 fastify.get('/health', async () => ({ ok: true, ts: Date.now() }));
+
+await fastify.register(fastifyStatic, {
+  root: clientDist,
+  prefix: '/',
+});
+
+// SPA fallback: любой не-API маршрут отдаёт index.html
+fastify.setNotFoundHandler((req, reply) => {
+  if (req.url.startsWith('/auth') || req.url.startsWith('/socket.io') || req.url.startsWith('/health')) {
+    return reply.code(404).send({ error: 'Not found' });
+  }
+  return reply.sendFile('index.html');
+});
 
 fastify.post<{ Body: { email: string; password: string; name: string } }>(
   '/auth/register',
