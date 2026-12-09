@@ -23,11 +23,11 @@ services:
     rootDir: .
     # Упрощенная команда сборки: последовательный запуск через npm
    buildCommand: |
-      npm install --include=dev
-      npm run build --workspace=@antiyoy/engine
-      npm run build --workspace=@antiyoy/shared
-      npx prisma generate --schema=packages/server/prisma/schema.prisma
-      npm run build --workspace=@antiyoy/server
+  npm install --include=dev
+  npm run build --workspace=@antiyoy/engine
+  npm run build --workspace=@antiyoy/shared
+  npx prisma generate --schema=packages/server/prisma/schema.prisma
+  npm run build --workspace=@antiyoy/server
     startCommand: node packages/server/dist/index.js
     healthCheckPath: /health
     envVars:
