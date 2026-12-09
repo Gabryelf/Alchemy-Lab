@@ -1,49 +1,50 @@
 databases:
-  # 1. PostgreSQL для Prisma
+  # 1. PostgreSQL (остается без изменений)
   - name: antiyoy-db
     databaseName: antiyoy
     user: antiyoy_user
-    plan: free # Бесплатный план (истекает через 30 дней, но для теста хватит)
-    region: frankfurt # Выбери регион, близкий к тебе
-
-  # 2. Key Value (Redis/Valkey) для кэша и сессий
-  - name: antiyoy-redis
     plan: free
     region: frankfurt
-    type: redis
 
 services:
-  # 3. Веб-сервис с твоим Node.js приложением
+  # 2. Key Value (Redis) — теперь это сервис, а не база данных
+  - type: keyvalue
+    name: antiyoy-redis
+    plan: free
+    region: frankfurt
+    ipAllowList: [] # Обязательно для Key Value, пустой список = только внутренний доступ
+
+  # 3. Веб-сервис
   - type: web
     name: antiyoy-server
     runtime: node
     plan: free
     region: frankfurt
-    # Root Directory указывает на корень монорепо, чтобы npm workspaces работали
     rootDir: .
+    # Упрощенная команда сборки: последовательный запуск через npm
     buildCommand: |
       npm install
       npm run build --workspace=@antiyoy/engine
       npm run build --workspace=@antiyoy/shared
       npx prisma generate --schema=packages/server/prisma/schema.prisma
       npm run build --workspace=@antiyoy/server
-    # Команда запуска. Render сам подставит переменную PORT, которую нужно использовать.
-    # Мы используем start:prod, который должен запускать node dist/index.js
-    startCommand: npm run start:prod --workspace=@antiyoy/server
-    # Health Check Path (важно для Render)
+    startCommand: node packages/server/dist/index.js
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
         fromDatabase:
           name: antiyoy-db
           property: connectionString
+      # Исправлено: Key Value подключается через fromService
       - key: REDIS_URL
-        fromDatabase:
+        fromService:
           name: antiyoy-redis
+          type: keyvalue
           property: connectionString
       - key: JWT_SECRET
-        generateValue: true # Render сгенерирует секрет автоматически
+        generateValue: true
       - key: NODE_ENV
         value: production
+      # Пока можно оставить заглушку или localhost
       - key: CLIENT_ORIGIN
-        value: "localhost" # заглушка
+        value: "http://localhost:5173"
