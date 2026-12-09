@@ -15,15 +15,8 @@ export default defineConfig({
     port: 5173,
     host: true,
     proxy: {
-      '/socket.io': {
-        target: 'http://localhost:3001',
-        ws: true,
-        changeOrigin: true,
-      },
-      '/auth': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
-      },
+      '/socket.io': { target: 'http://localhost:3001', ws: true, changeOrigin: true },
+      '/auth': { target: 'http://localhost:3001', changeOrigin: true },
     },
   },
 });
