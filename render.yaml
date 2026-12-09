@@ -1,5 +1,4 @@
 databases:
-  # 1. PostgreSQL (остается без изменений)
   - name: antiyoy-db
     databaseName: antiyoy
     user: antiyoy_user
@@ -7,27 +6,24 @@ databases:
     region: frankfurt
 
 services:
-  # 2. Key Value (Redis) — теперь это сервис, а не база данных
   - type: keyvalue
     name: antiyoy-redis
     plan: free
     region: frankfurt
-    ipAllowList: [] # Обязательно для Key Value, пустой список = только внутренний доступ
+    ipAllowList: []
 
-  # 3. Веб-сервис
   - type: web
     name: antiyoy-server
     runtime: node
     plan: free
     region: frankfurt
     rootDir: .
-    # Упрощенная команда сборки: последовательный запуск через npm
-   buildCommand: |
-  npm install --include=dev
-  npm run build --workspace=@antiyoy/engine
-  npm run build --workspace=@antiyoy/shared
-  npx prisma generate --schema=packages/server/prisma/schema.prisma
-  npm run build --workspace=@antiyoy/server
+    buildCommand: |
+      npm install --include=dev
+      npm run build --workspace=@antiyoy/engine
+      npm run build --workspace=@antiyoy/shared
+      npx prisma generate --schema=packages/server/prisma/schema.prisma
+      npm run build --workspace=@antiyoy/server
     startCommand: node packages/server/dist/index.js
     healthCheckPath: /health
     envVars:
@@ -35,7 +31,6 @@ services:
         fromDatabase:
           name: antiyoy-db
           property: connectionString
-      # Исправлено: Key Value подключается через fromService
       - key: REDIS_URL
         fromService:
           name: antiyoy-redis
@@ -45,6 +40,5 @@ services:
         generateValue: true
       - key: NODE_ENV
         value: production
-      # Пока можно оставить заглушку или localhost
       - key: CLIENT_ORIGIN
         value: "http://localhost:5173"
