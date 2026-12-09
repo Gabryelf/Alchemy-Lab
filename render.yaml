@@ -22,8 +22,8 @@ services:
     region: frankfurt
     rootDir: .
     # Упрощенная команда сборки: последовательный запуск через npm
-    buildCommand: |
-      npm install
+   buildCommand: |
+      npm install --include=dev
       npm run build --workspace=@antiyoy/engine
       npm run build --workspace=@antiyoy/shared
       npx prisma generate --schema=packages/server/prisma/schema.prisma
